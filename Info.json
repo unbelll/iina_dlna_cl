@@ -1,0 +1,28 @@
+{
+  "name": "DLNA Browser",
+  "identifier": "dev.iina.dlna-browser",
+  "version": "0.3.3",
+  "ghRepo": "unbelll/iina_dlna_cl",
+  "ghVersion": 5,
+  "author": {
+    "name": "IINA DLNA"
+  },
+  "description": "Discover DLNA servers and browse their video libraries.",
+  "entry": "main.js",
+  "globalEntry": "global.js",
+  "preferencesPage": "preferences.html",
+  "preferenceDefaults": {
+    "nodePath": "",
+    "serverIP": ""
+  },
+  "sidebarTab": {
+    "name": "DLNA"
+  },
+  "permissions": [
+    "file-system",
+    "network-request"
+  ],
+  "allowedDomains": [
+    "*"
+  ]
+}

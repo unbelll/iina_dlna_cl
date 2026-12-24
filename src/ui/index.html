@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DLNA Browser</title>
+    <style>
+      :root { color-scheme: light dark; font: 13px -apple-system, BlinkMacSystemFont, sans-serif; }
+      body { margin: 0; padding: 14px; color: var(--text-color, CanvasText); }
+      button { font: inherit; }
+      .toolbar, .row { display: flex; align-items: center; gap: 8px; }
+      .toolbar { margin-bottom: 12px; }
+      #settings-panel { margin: 0 0 12px; padding: 10px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 6px; }
+      #settings-panel label { display: block; margin-bottom: 4px; }
+      #settings-panel input { box-sizing: border-box; width: 100%; font: inherit; }
+      #settings-actions { margin-top: 8px; justify-content: flex-end; }
+      .manual { margin: 12px 0; }
+      .manual .row { margin-top: 4px; }
+      .manual input { flex: 1; min-width: 0; font: inherit; }
+      #folder-navigation { margin: 8px 0; }
+      #folder-navigation[hidden], #settings-panel[hidden] { display: none; }
+      #status { opacity: .7; min-height: 1.4em; margin: 8px 0; overflow-wrap: anywhere; }
+      #node-status { overflow-wrap: anywhere; }
+      #servers, #items { list-style: none; margin: 0; padding: 0; }
+      li { padding: 7px 0; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+      .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .muted { opacity: .65; }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <button id="discover">Find servers</button>
+      <button id="settings-toggle">Settings</button>
+    </div>
+    <section id="settings-panel" hidden>
+      <label for="node-path">Node.js executable path (optional)</label>
+      <input id="node-path" type="text" placeholder="node or /path/to/node">
+      <p class="muted">
+        Leave blank to use IINA's PATH. Node.js is only needed for automatic server discovery.
+      </p>
+      <div id="settings-actions" class="row">
+        <button id="settings-cancel">Cancel</button>
+        <button id="settings-save">Save</button>
+      </div>
+    </section>
+    <div class="manual">
+      <label for="server-ip">Connect by server IP</label>
+      <div class="row">
+        <input id="server-ip" type="text" inputmode="decimal" placeholder="192.168.1.20">
+        <button id="connect-manual">Connect</button>
+      </div>
+    </div>
+    <div id="node-status" class="small secondary"></div>
+    <div id="status" role="status">Find DLNA servers on your local network.</div>
+    <div id="folder-navigation" class="row" hidden>
+      <button id="back"></button>
+    </div>
+    <ul id="servers"></ul>
+    <ul id="items"></ul>
+    <script>
+      const status = document.getElementById("status");
+      const serversList = document.getElementById("servers");
+      const itemsList = document.getElementById("items");
+      const backButton = document.getElementById("back");
+      const discoverButton = document.getElementById("discover");
+      const serverIp = document.getElementById("server-ip");
+      const settingsToggle = document.getElementById("settings-toggle");
+      const settingsPanel = document.getElementById("settings-panel");
+      const nodePathInput = document.getElementById("node-path");
+      const folderNavigation = document.getElementById("folder-navigation");
+      let currentServer = null;
+      let parentStack = [];
+
+      function clearLists() {
+        serversList.replaceChildren();
+        itemsList.replaceChildren();
+      }
+
+      function updateBackButton() {
+        backButton.textContent = parentStack.length ? "Back to parent folder" : "Back to servers";
+      }
+
+      function makeRow(label, buttonLabel, onClick) {
+        const li = document.createElement("li");
+        const row = document.createElement("div");
+        row.className = "row";
+        const text = document.createElement("span");
+        text.textContent = label;
+        const button = document.createElement("button");
+        button.textContent = buttonLabel;
+        button.addEventListener("click", onClick);
+        row.append(text, button);
+        li.append(row);
+        return li;
+      }
+
+      function browse(objectId) {
+        if (!currentServer) return;
+        status.textContent = "Loading media…";
+        itemsList.replaceChildren();
+        window.iina.postMessage("browse", {
+          controlURL: currentServer.controlURL,
+          serviceType: currentServer.serviceType,
+          manual: currentServer.manual,
+          objectId,
+        });
+      }
+
+      discoverButton.addEventListener("click", () => {
+        currentServer = null;
+        parentStack = [];
+        folderNavigation.hidden = true;
+        serversList.hidden = false;
+        clearLists();
+        status.textContent = "Searching the local network…";
+        window.iina.postMessage("discover");
+      });
+
+      document.getElementById("connect-manual").addEventListener("click", () => {
+        currentServer = null;
+        parentStack = [];
+        folderNavigation.hidden = true;
+        serversList.hidden = false;
+        clearLists();
+        status.textContent = "Checking common DLNA endpoints…";
+        window.iina.postMessage("save-server-ip", serverIp.value);
+        window.iina.postMessage("manual-connect", serverIp.value.trim());
+      });
+
+      backButton.addEventListener("click", () => {
+        if (parentStack.length) {
+          const previousObjectId = parentStack.pop();
+          updateBackButton();
+          browse(previousObjectId);
+        } else {
+          currentServer = null;
+          folderNavigation.hidden = true;
+          itemsList.replaceChildren();
+          serversList.hidden = false;
+          status.textContent = "Choose a server or search again.";
+        }
+      });
+
+      settingsToggle.addEventListener("click", () => {
+        settingsPanel.hidden = !settingsPanel.hidden;
+        settingsToggle.textContent = settingsPanel.hidden ? "Settings" : "Close settings";
+      });
+
+      document.getElementById("settings-cancel").addEventListener("click", () => {
+        settingsPanel.hidden = true;
+        settingsToggle.textContent = "Settings";
+      });
+
+      document.getElementById("settings-save").addEventListener("click", () => {
+        window.iina.postMessage("save-settings", { nodePath: nodePathInput.value });
+      });
+
+      serverIp.addEventListener("change", () => {
+        window.iina.postMessage("save-server-ip", serverIp.value);
+      });
+
+      window.iina.onMessage("status", (message) => {
+        status.textContent = message;
+      });
+
+      window.iina.onMessage("capabilities", ({ automaticDiscovery, nodeError, nodePath, serverIP }) => {
+        discoverButton.disabled = !automaticDiscovery;
+        nodePathInput.value = nodePath || "";
+        serverIp.value = serverIP || "";
+        document.getElementById("node-status").textContent = automaticDiscovery
+          ? `Automatic discovery enabled with ${nodePath}. Manual IP connection is also available.`
+          : `${nodeError} Enter a server IP to connect manually.`;
+      });
+
+      window.iina.onMessage("settings-saved", () => {
+        settingsPanel.hidden = true;
+        settingsToggle.textContent = "Settings";
+        status.textContent = "Settings saved.";
+      });
+
+      window.iina.onMessage("servers", ({ servers, warnings }) => {
+        clearLists();
+        serversList.hidden = false;
+        if (!servers.length) {
+          status.textContent = warnings.length
+            ? `No DLNA servers found. ${warnings.join(" ")}`
+            : "No DLNA ContentDirectory servers found.";
+          return;
+        }
+        status.textContent = `${servers.length} server(s) found.`;
+        for (const server of servers) {
+          serversList.append(makeRow(server.name, "Browse", () => {
+            currentServer = server;
+            parentStack = [];
+            folderNavigation.hidden = false;
+            serversList.hidden = true;
+            updateBackButton();
+            status.textContent = server.name;
+            browse("0");
+          }));
+        }
+        if (warnings.length) status.textContent += ` ${warnings.length} server description(s) could not be read.`;
+      });
+
+      window.iina.onMessage("items", ({ objectId, items }) => {
+        itemsList.replaceChildren();
+        let visibleCount = 0;
+        for (const item of items) {
+          if (item.isContainer) {
+            visibleCount += 1;
+            itemsList.append(makeRow(item.title, "Open", () => {
+              parentStack.push(objectId);
+              updateBackButton();
+              browse(item.id);
+            }));
+          } else if (item.url && item.isVideo) {
+            visibleCount += 1;
+            itemsList.append(makeRow(item.title, "Play", () => {
+              window.iina.postMessage("play", item.url);
+            }));
+          }
+        }
+        status.textContent = visibleCount
+          ? `${visibleCount} folder(s) or video(s)`
+          : "No video files in this folder.";
+      });
+
+      window.iina.onMessage("error", (message) => {
+        status.textContent = `Error: ${message}`;
+      });
+
+      window.iina.postMessage("ready");
+    </script>
+  </body>
+</html>

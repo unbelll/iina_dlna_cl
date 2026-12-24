@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+  </head>
+  <body>
+    <div class="pref-section">
+      <label for="server-ip">DLNA server IP address</label>
+      <input
+        id="server-ip"
+        type="text"
+        data-pref-key="serverIP"
+        style="width: 100%; margin-top: 4px"
+        placeholder="192.168.1.20"
+      >
+      <p class="small secondary pref-help">
+        The IP address is also remembered when connecting from the DLNA Browser.
+      </p>
+    </div>
+    <div class="pref-section">
+      <label for="node-path">Node.js executable path (optional)</label>
+      <input
+        id="node-path"
+        type="text"
+        data-pref-key="nodePath"
+        style="width: 100%; margin-top: 4px"
+        placeholder="node or /path/to/node"
+      >
+      <p class="small secondary pref-help">
+        Leave blank to check PATH. Enter an exact executable path to override
+        automatic detection. Node.js is only needed for
+        automatic server discovery; manual IP connection works without it.
+      </p>
+    </div>
+  </body>
+</html>

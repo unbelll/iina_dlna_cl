@@ -1,0 +1,12 @@
+{
+  "name": "iina-dlna",
+  "version": "0.3.3",
+  "private": true,
+  "description": "Browse DLNA media servers from IINA",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "pack": "node scripts/build.mjs --pack",
+    "link": "node scripts/build.mjs && node scripts/link.mjs",
+    "test": "node --check src/main.js && node --check src/global.js && node --check src/dlna-helper.js && node --check src/dlna-http.js && node --check src/node-runtime.js && node --check scripts/build.mjs && node src/dlna-helper.js self-test && node --test test/*.test.js"
+  }
+}
